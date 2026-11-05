@@ -1,0 +1,693 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ba's Story Shelf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* layout: two views in one page — a shelf grid of book covers grouped by age,
+     and a book-stage reader whose frame adapts to each book's own page ratio,
+     with a single-page flip (flap over a static page beneath), a tap-to-zoom
+     lightbox with its own page navigation, and an independent narration toggle */
+  :root{
+    --bg:#efe9dc;
+    --surface:#fffdf8;
+    --mat:#f4efe1;
+    --ink:#2a241e;
+    --ink-soft:#73665a;
+    --accent:#1f7f8c;
+    --accent-warm:#e2a93a;
+    --title-warm:#5a4a37;
+    --line: rgba(42,36,30,0.14);
+    --shadow: rgba(42,36,30,0.22);
+    --font-display:'Fraunces', Georgia, serif;
+    --font-body:'Nunito', system-ui, sans-serif;
+    --font-label:'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#17130f;
+      --surface:#241e18;
+      --ink:#efe6d8;
+      --ink-soft:#b3a493;
+      --accent:#5fcdd9;
+      --accent-warm:#f2c768;
+      --title-warm:#d9c3a3;
+      --mat:#2b2318;
+      --line: rgba(239,230,216,0.14);
+      --shadow: rgba(0,0,0,0.55);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17130f;
+    --surface:#241e18;
+    --mat:#2b2318;
+    --ink:#efe6d8;
+    --ink-soft:#b3a493;
+    --accent:#5fcdd9;
+    --accent-warm:#f2c768;
+    --title-warm:#d9c3a3;
+    --line: rgba(239,230,216,0.14);
+    --shadow: rgba(0,0,0,0.55);
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--bg); color:var(--ink); font-family:var(--font-body); padding-inline:20px}
+  h1,h2,h3{font-family:var(--font-display); text-wrap:balance; margin:0}
+  button{font:inherit; cursor:pointer}
+  img{max-width:100%}
+
+  html,body{margin:0}
+  html{overflow-x:hidden}
+  .shelf-grid > *{min-width:0}
+  .wrap{max-width:calc(980px * var(--s,1)); margin:0 auto}
+
+  /* ---------- Shelf view ---------- */
+  .site-header{
+    padding-block:22px 6px; text-align:center;
+  }
+  .header-inner{max-width:980px; margin:0 auto; padding-inline:20px}
+  .site-title{
+    font-family:'Baloo 2', var(--font-display);
+    font-weight:700;
+    font-size:clamp(34px,6vw,52px); letter-spacing:.04em;
+    word-spacing:.26em;
+  }
+  .site-meta{
+    margin-top:28px; display:inline-flex; gap:8px; align-items:center;
+    font-family:var(--font-label); font-size:11.5px; letter-spacing:.04em;
+    color:var(--ink-soft); border:1px solid var(--line); border-radius:999px;
+    padding:5px 12px;
+  }
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--accent-warm)}
+
+  .author-bio{
+    max-width:460px; margin:16px auto 0; display:flex; align-items:center;
+    gap:14px; text-align:left;
+  }
+  .author-photo{
+    width:104px; height:104px; border-radius:50%; object-fit:cover; flex:0 0 auto;
+    border:1px solid var(--line); box-shadow:0 4px 10px -4px var(--shadow);
+    cursor:zoom-in; transition:transform .2s ease;
+  }
+  .author-photo:hover{transform:scale(1.04)}
+  .author-text p{
+    font-size:13.5px; line-height:1.5; color:var(--ink-soft); margin:0;
+  }
+  .author-text a{color:var(--accent); text-decoration:none}
+  .author-text a:hover{text-decoration:underline}
+
+  .age-group{margin-block:16px}
+  .age-label{
+    font-family:var(--font-label); font-size:11px; letter-spacing:.08em;
+    color:var(--accent); text-transform:uppercase; margin-bottom:10px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .age-label::after{content:""; flex:1; height:1px; background:var(--line)}
+
+  .shelf-grid{
+    display:grid; grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:20px 18px;
+  }
+  @media (max-width:700px){
+    .shelf-grid{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width:440px){
+    .shelf-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  }
+  .book-card{
+    background:none; border:none; padding:0; text-align:left; color:inherit;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .book-cover{
+    position:relative; border-radius:6px; overflow:hidden;
+    box-shadow:0 10px 22px -12px var(--shadow), 0 2px 6px -2px var(--shadow);
+    transition:transform .25s ease, box-shadow .25s ease;
+    border:1px solid var(--line);
+    aspect-ratio:3/4; background:var(--mat);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .book-card:hover .book-cover, .book-card:focus-visible .book-cover{
+    transform:translateY(-3px);
+    box-shadow:0 16px 28px -12px var(--shadow), 0 4px 10px -2px var(--shadow);
+  }
+  .book-cover img{display:block; width:100%; height:100%; object-fit:contain}
+  .book-info{padding-inline:2px}
+  .book-name{
+    font-family:var(--font-body); font-size:10.5px; font-weight:400; line-height:1.35;
+    color:var(--title-warm);
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .book-tag{
+    margin-top:5px; font-family:var(--font-label); font-size:10.5px;
+    letter-spacing:.05em; color:var(--ink-soft);
+  }
+
+  .site-footer{
+    text-align:center; margin-block:48px 40px; color:var(--ink-soft); font-size:12px;
+  }
+
+  /* ---------- Reader view ---------- */
+  #view-reader{min-height:100vh; display:flex; align-items:center; justify-content:center}
+  .reader{padding-block:16px 16px; width:100%}
+  .reader-top{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin-bottom:2px; flex-wrap:wrap;
+  }
+  .back-btn{
+    display:inline-flex; align-items:center; gap:6px; background:none; border:none;
+    color:var(--ink-soft); font-size:15px; padding:6px 4px;
+  }
+  .back-btn:hover{color:var(--ink)}
+  .reader-title{text-align:center; flex:1; min-width:200px}
+  .reader-title h2{
+    font-family:var(--font-body); font-size:16px; font-weight:600;
+    color:var(--title-warm);
+  }
+
+  .stage-zone{display:flex; align-items:center; justify-content:center; gap:8px}
+  .stage{
+    position:relative; background:var(--surface); border-radius:10px;
+    box-shadow:0 18px 40px -16px var(--shadow), 0 4px 14px -4px var(--shadow);
+    overflow:hidden;
+    cursor:zoom-in; flex:0 0 auto;
+  }
+  .stage-page{
+    position:absolute; inset:0;
+  }
+  .stage-page img{width:100%; height:100%; object-fit:contain; display:block; user-select:none; -webkit-user-drag:none}
+  #page-static{z-index:1}
+  #page-flap{z-index:2; background:var(--surface); opacity:0; transition:opacity .32s ease}
+  @media (prefers-reduced-motion: reduce){
+    #page-flap{transition:none !important}
+  }
+
+  .nav-btn{
+    flex:0 0 auto; width:32px; height:32px; border-radius:50%;
+    border:1px solid var(--line); background:var(--surface);
+    color:var(--ink); font-size:15px; display:flex; align-items:center; justify-content:center;
+  }
+  .nav-btn:disabled{opacity:.25; cursor:default}
+
+  .reader-controls{
+    display:flex; align-items:center; justify-content:center; gap:16px;
+    margin-top:14px; flex-wrap:wrap;
+  }
+  .page-counter{
+    font-family:var(--font-label); font-size:13.5px; color:var(--ink-soft);
+    font-variant-numeric:tabular-nums; text-align:center; margin:8px 0 0;
+  }
+  .audio-bar{
+    display:flex; align-items:center; gap:7px; background:var(--surface);
+    border:1px solid var(--line); border-radius:999px; padding:5px 11px;
+    box-sizing:border-box; width:100%;
+  }
+  .play-btn{
+    width:24px; height:24px; border-radius:50%; border:none; background:var(--accent);
+    color:var(--surface); display:flex; align-items:center; justify-content:center; font-size:11px;
+    flex:0 0 auto;
+  }
+  .audio-time{font-family:var(--font-label); font-size:11.5px; color:var(--ink-soft); font-variant-numeric:tabular-nums; flex:0 0 auto}
+  .audio-seek{accent-color:var(--accent); flex:1 1 40px; width:auto; min-width:24px}
+  .zoom-hint{font-size:13.5px; color:var(--ink-soft); text-align:center; margin-top:6px}
+  .rights-note{font-size:12px; color:var(--ink-soft); text-align:center; margin-top:4px; opacity:.75}
+
+  /* ---------- Lightbox ---------- */
+  .lightbox{
+    position:fixed; inset:0; background:rgba(10,8,6,.88); display:flex;
+    align-items:center; justify-content:center; z-index:50;
+    padding:24px; gap:12px;
+  }
+  .lightbox img{max-width:min(78vw,900px); max-height:88vh; object-fit:contain; border-radius:4px}
+  .lightbox img.round-photo{
+    width:min(70vw,420px); height:min(70vw,420px); max-width:none; max-height:none;
+    border-radius:50%; object-fit:cover;
+  }
+  .lightbox-nav{
+    width:40px; height:40px; border-radius:50%; flex:0 0 auto;
+    border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font-size:17px;
+  }
+  .lightbox-nav:disabled{opacity:.25}
+  .lightbox-close{
+    position:absolute; top:18px; right:20px; width:36px; height:36px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff;
+  }
+
+  @media (max-width:440px){ .site-meta{font-size:10px; letter-spacing:.01em; padding:5px 10px} }
+
+  /* iPad and computer: larger type everywhere (phones keep the compact sizes) */
+  @media (min-width:700px){
+    .author-bio{max-width:680px; gap:22px}
+    .author-photo{width:150px; height:150px}
+    .site-meta{font-size:15px; padding:7px 16px}
+    .author-text p{font-size:17px}
+    .age-label{font-size:13.5px}
+    .book-name{font-size:13.5px}
+    .book-tag{font-size:12px}
+    .site-footer{font-size:14px}
+  }
+
+  /* reader page: larger controls only on screens that are also tall enough (not phones held sideways) */
+  @media (min-width:700px) and (min-height:560px){
+    .back-btn{font-size:18px}
+    .reader-title h2{font-size:21px}
+    .page-counter{font-size:16px}
+    .audio-time{font-size:14px}
+    .zoom-hint{font-size:15px}
+    .rights-note{font-size:13px}
+    .play-btn{width:32px; height:32px; font-size:13px}
+    .audio-bar{padding:6px 14px; gap:9px}
+    .nav-btn{width:40px; height:40px; font-size:17px}
+  }
+
+  [hidden]{display:none !important}
+</style>
+
+<div class="wrap">
+
+  <!-- ===== Shelf view ===== -->
+  <section id="view-shelf">
+    <header class="site-header">
+
+      <div class="header-inner">
+        <div class="site-title" id="site-title">Ba's Story Shelf</div>
+
+        <div class="author-bio">
+          <img class="author-photo" id="author-photo" src="author.jpg" alt="Photo of Ba">
+          <div class="author-text">
+            <p>I'm Ba, a girl from southern China. I love writing stories and have been writing since 2020, when I was seven. Here are my stories for you to read!</p>
+            <p style="margin-top:4px">Email: <a href="mailto:sashatheba627@gmail.com">sashatheba627@gmail.com</a> </p>
+            <p style="margin-top:2px">YouTube: <a href="https://www.youtube.com/@Storyworld-of-Ba" target="_blank" rel="noopener">Ba's story</a></p>
+          </div>
+        </div>
+
+        <div class="site-meta"><span class="dot"></span><span id="story-count"></span></div>
+      </div>
+    </header>
+
+    <div id="shelf-groups"></div>
+
+    <p class="site-footer">© Ba. All rights reserved.</p>
+  </section>
+
+  <!-- ===== Reader view ===== -->
+  <section id="view-reader" hidden>
+    <div class="reader">
+      <div class="reader-top" id="reader-top">
+        <button class="back-btn" id="back-btn">← Back to shelf</button>
+        <div class="reader-title">
+          <h2 id="reader-book-title"></h2>
+        </div>
+        <div style="width:96px"></div>
+      </div>
+
+      <div class="stage-zone">
+        <button class="nav-btn" id="prev-btn" aria-label="Previous page">‹</button>
+        <div class="stage" id="stage">
+          <div class="stage-page" id="page-static"><img id="page-static-img" alt=""></div>
+          <div class="stage-page" id="page-flap" hidden><img id="page-flap-img" alt=""></div>
+        </div>
+        <button class="nav-btn" id="next-btn" aria-label="Next page">›</button>
+      </div>
+
+      <p class="page-counter" id="page-counter"></p>
+      <div class="reader-controls" id="reader-controls">
+        <div class="audio-bar" id="audio-bar">
+          <button class="play-btn" id="play-btn">▶</button>
+          <span class="audio-time" id="audio-time">0:00 / 0:00</span>
+          <input class="audio-seek" id="audio-seek" type="range" min="0" max="100" value="0" step="0.1">
+        </div>
+      </div>
+      <p class="zoom-hint" id="zoom-hint">Tap the page to zoom in</p>
+    </div>
+  </section>
+
+</div>
+
+<audio id="narration" preload="none"></audio>
+
+<script>
+(function(){
+  "use strict";
+
+  // Light deterrent against casual copying: no context menu, no dragging
+  // images out of the page. This cannot stop someone determined (nothing
+  // can, once an image is on screen), but it removes the easiest routes.
+  document.addEventListener("contextmenu", function(e){
+    if (e.target.tagName === "IMG") e.preventDefault();
+  });
+  document.addEventListener("dragstart", function(e){
+    if (e.target.tagName === "IMG") e.preventDefault();
+  });
+
+  // ---------- Title: warm-brown "wood grain" texture ----------
+  // Each letter gets a slightly different brown tone, plus a soft highlight/
+  // shadow pair for a little dimensional lift — an alternative to a single
+  // flat fill color.
+  (function(){
+    var titleEl = document.getElementById("site-title");
+    var text = titleEl.textContent;
+    var grains = ["#4a3b2a","#6b5640","#5a4a37","#7a6248","#523f2c","#6b5640"];
+    var html = "", ci = 0;
+    for (var i = 0; i < text.length; i++){
+      var ch = text[i];
+      if (ch === " "){ html += " "; continue; }
+      html += '<span style="color:' + grains[ci % grains.length] +
+        '; text-shadow:0 1px 0 rgba(255,255,255,.3), 0 2px 2px rgba(42,36,30,.2)">' + ch + '</span>';
+      ci++;
+    }
+    titleEl.innerHTML = html;
+  })();
+
+  var BOOKS = [
+    {
+      id: "trip",
+      title: "A Trip to the Land",
+      age: 13,
+      date: "Jun 2026",
+      folder: "books/trip/images/",
+      count: 19,
+      ext: "jpg",
+      ratio: 1668/2388,
+      audio: "books/trip/audio.mp3"
+    },
+    {
+      id: "night",
+      title: "The Night",
+      age: 10,
+      date: "Jan 2024",
+      folder: "books/night/images/",
+      count: 9,
+      ext: "png",
+      ratio: 1920/1080,
+      audio: "books/night/audio.mp3"
+    }
+  ];
+
+  function pad(n){ return n < 10 ? "0"+n : ""+n; }
+  function pageSrc(book, i){ return book.folder + pad(i) + "." + book.ext; }
+  function storyWord(n){ return n + (n === 1 ? " story" : " stories"); }
+
+  // ---------- Story count ---------
+  document.getElementById("story-count").textContent =
+    storyWord(BOOKS.length) + " so far · New stories added over time";
+
+  // ---------- Build shelf, grouped by age (desc) ----------
+  var shelfEl = document.getElementById("shelf-groups");
+  var byAge = {};
+  BOOKS.forEach(function(b){ (byAge[b.age] = byAge[b.age] || []).push(b); });
+  var ages = Object.keys(byAge).map(Number).sort(function(a,b){return b-a;});
+
+  ages.forEach(function(age){
+    var group = document.createElement("div");
+    group.className = "age-group";
+    var label = document.createElement("div");
+    label.className = "age-label";
+    label.textContent = "Age " + age + " · " + storyWord(byAge[age].length);
+    group.appendChild(label);
+
+    var grid = document.createElement("div");
+    grid.className = "shelf-grid";
+    byAge[age].forEach(function(book){
+      var card = document.createElement("button");
+      card.className = "book-card";
+      card.innerHTML =
+        '<span class="book-cover"><img loading="lazy" src="' + pageSrc(book,1) + '" alt="' + book.title + ' cover"></span>' +
+        '<span class="book-info">' +
+          '<span class="book-name">' + book.title + '</span>' +
+        '</span>';
+      card.addEventListener("click", function(){ openBook(book.id); });
+      grid.appendChild(card);
+    });
+    group.appendChild(grid);
+    shelfEl.appendChild(group);
+  });
+
+  // ---------- Reader state ----------
+  var viewShelf = document.getElementById("view-shelf");
+  var viewReader = document.getElementById("view-reader");
+  var stage = document.getElementById("stage");
+  var pageStatic = document.getElementById("page-static");
+  var pageStaticImg = document.getElementById("page-static-img");
+  var pageFlap = document.getElementById("page-flap");
+  var pageFlapImg = document.getElementById("page-flap-img");
+  var prevBtn = document.getElementById("prev-btn");
+  var nextBtn = document.getElementById("next-btn");
+  var pageCounter = document.getElementById("page-counter");
+  var readerTitle = document.getElementById("reader-book-title");
+  var readerTop = document.getElementById("reader-top");
+  var readerControls = document.getElementById("reader-controls");
+  var zoomHint = document.getElementById("zoom-hint");
+  var audioBar = document.getElementById("audio-bar");
+  var audioEl = document.getElementById("narration");
+  var playBtn = document.getElementById("play-btn");
+  var audioTime = document.getElementById("audio-time");
+  var audioSeek = document.getElementById("audio-seek");
+
+  var current = null; // current book object
+  var pageIndex = 1;
+  var animating = false;
+  var FADE_MS = 420;
+
+  function fmtTime(s){
+    if (!isFinite(s)) return "0:00";
+    var m = Math.floor(s/60), sec = Math.floor(s%60);
+    return m + ":" + (sec<10?"0":"") + sec;
+  }
+
+  function sizeStage(){
+    if (!current) return;
+    var reservedW = 32*2 + 8*2; // two nav buttons + two gaps
+    var zoneWidth = stage.parentElement.clientWidth - reservedW;
+    var maxW = Math.min(zoneWidth, 1000);
+
+    // Measure the real space the title row, page counter, audio bar and
+    // zoom hint need, so the book is sized to what's actually left over —
+    // not a flat guess — and the audio button never ends up below the fold.
+    var chromeH = readerTop.offsetHeight + pageCounter.offsetHeight +
+      readerControls.offsetHeight + zoomHint.offsetHeight;
+    var reservedH = 16 + 16 + 2 + 8 + 14 + 6 + 24; // reader padding + element margins + safety margin
+    var maxH = window.innerHeight - chromeH - reservedH;
+    maxH = Math.max(maxH, 220);              // floor so tiny windows still show a usable book
+    maxH = Math.min(maxH, window.innerHeight * 0.9);
+
+    // Use the actual loaded image's own pixel ratio when we have it, rather
+    // than the ratio we guessed in BOOKS — otherwise a tiny mismatch between
+    // the two leaves a sliver of the stage background showing at one edge.
+    var ratio = (pageStaticImg.naturalWidth && pageStaticImg.naturalHeight)
+      ? pageStaticImg.naturalWidth / pageStaticImg.naturalHeight
+      : current.ratio;
+
+    var w = maxW, h = w / ratio;
+    if (h > maxH){ h = maxH; w = h * ratio; }
+    stage.style.width = w + "px";
+    stage.style.height = h + "px";
+
+    // Audio bar should never be wider than the book itself.
+    audioBar.style.maxWidth = Math.max(240, Math.min(w, 400)) + "px";
+  }
+
+  function updateControlsUI(){
+    prevBtn.disabled = pageIndex <= 1;
+    nextBtn.disabled = pageIndex >= current.count;
+    pageCounter.textContent = pageIndex + " / " + current.count;
+  }
+
+  function renderRestPage(){
+    pageStaticImg.src = pageSrc(current, pageIndex);
+    pageStaticImg.alt = current.title + ", page " + pageIndex;
+    pageFlap.hidden = true;
+    updateControlsUI();
+  }
+
+  // Instant page change (used by the zoomed-in lightbox view)
+  function setPageInstant(newIndex){
+    if (newIndex < 1 || newIndex > current.count) return false;
+    pageIndex = newIndex;
+    pageStaticImg.src = pageSrc(current, pageIndex);
+    pageStaticImg.alt = current.title + ", page " + pageIndex;
+    updateControlsUI();
+    return true;
+  }
+
+  // Fade transition: the new page crossfades in on top of the old one,
+  // which then becomes the base for the next turn.
+  function flipTo(newIndex){
+    if (animating || newIndex < 1 || newIndex > current.count) return;
+    animating = true;
+
+    pageFlapImg.src = pageSrc(current, newIndex);
+    pageFlapImg.alt = current.title + ", page " + newIndex;
+    pageFlap.style.transition = "none";
+    pageFlap.style.opacity = 0;
+    pageFlap.hidden = false;
+
+    void pageFlap.offsetWidth; // force reflow before animating
+    requestAnimationFrame(function(){
+      pageFlap.style.transition = "opacity " + FADE_MS + "ms ease";
+      pageFlap.style.opacity = 1;
+    });
+
+    pageIndex = newIndex;
+    updateControlsUI();
+
+    setTimeout(function(){
+      pageStaticImg.src = pageSrc(current, pageIndex);
+      pageStaticImg.alt = current.title + ", page " + pageIndex;
+      pageFlap.hidden = true;
+      pageFlap.style.transition = "none";
+      pageFlap.style.opacity = 0;
+      animating = false;
+    }, FADE_MS + 20);
+  }
+
+  prevBtn.addEventListener("click", function(){ flipTo(pageIndex - 1); });
+  nextBtn.addEventListener("click", function(){ flipTo(pageIndex + 1); });
+
+  document.addEventListener("keydown", function(e){
+    if (viewReader.hidden) return;
+    var lb = document.querySelector(".lightbox");
+    if (lb){
+      if (e.key === "ArrowRight") lbStep(1, lb);
+      else if (e.key === "ArrowLeft") lbStep(-1, lb);
+      else if (e.key === "Escape") lb.remove();
+      return;
+    }
+    if (e.key === "ArrowRight") flipTo(pageIndex + 1);
+    if (e.key === "ArrowLeft") flipTo(pageIndex - 1);
+    if (e.key === "Escape") closeBook();
+  });
+
+  // basic swipe on the stage
+  var touchX = null;
+  stage.addEventListener("touchstart", function(e){ touchX = e.touches[0].clientX; }, {passive:true});
+  stage.addEventListener("touchend", function(e){
+    if (touchX === null) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 40){
+      if (dx < 0) flipTo(pageIndex + 1); else flipTo(pageIndex - 1);
+    }
+    touchX = null;
+  }, {passive:true});
+
+  function openBook(id){
+    current = BOOKS.filter(function(b){ return b.id === id; })[0];
+    if (!current) return;
+    pageIndex = 1;
+    readerTitle.textContent = current.title;
+    viewShelf.hidden = true;
+    viewReader.hidden = false;
+    sizeStage();
+    renderRestPage();
+    audioEl.pause();
+    audioEl.src = current.audio;
+    audioEl.currentTime = 0;
+    playBtn.textContent = "▶";
+    audioTime.textContent = "0:00 / 0:00";
+    audioSeek.value = 0;
+    history.replaceState(null, "", "#" + id);
+    window.scrollTo(0,0);
+  }
+
+  function closeBook(){
+    var lb = document.querySelector(".lightbox");
+    if (lb) lb.remove();
+    audioEl.pause();
+    viewReader.hidden = true;
+    viewShelf.hidden = false;
+    history.replaceState(null, "", location.pathname + location.search);
+    current = null;
+  }
+  document.getElementById("back-btn").addEventListener("click", closeBook);
+
+  // Proportional scaling on big screens: everything on the shelf grows together (type, covers, spacing)
+  function applyScale(){
+    var s = Math.min(1.5, Math.max(1, window.innerWidth / 1000));
+    document.documentElement.style.setProperty("--s", s);
+    viewShelf.style.zoom = s;
+  }
+  applyScale();
+  window.addEventListener("resize", applyScale);
+  window.addEventListener("resize", sizeStage);
+  pageStaticImg.addEventListener("load", sizeStage);
+
+  // ---------- Audio ----------
+  playBtn.addEventListener("click", function(){
+    if (audioEl.paused){ audioEl.play(); playBtn.textContent = "❚❚"; }
+    else { audioEl.pause(); playBtn.textContent = "▶"; }
+  });
+  audioEl.addEventListener("loadedmetadata", function(){
+    audioSeek.max = audioEl.duration || 0;
+    audioTime.textContent = fmtTime(audioEl.currentTime) + " / " + fmtTime(audioEl.duration);
+  });
+  audioEl.addEventListener("timeupdate", function(){
+    audioSeek.value = audioEl.currentTime;
+    audioTime.textContent = fmtTime(audioEl.currentTime) + " / " + fmtTime(audioEl.duration);
+  });
+  audioEl.addEventListener("ended", function(){ playBtn.textContent = "▶"; });
+  audioSeek.addEventListener("input", function(){ audioEl.currentTime = audioSeek.value; });
+
+  // ---------- Lightbox (zoom), with its own page navigation ----------
+  function openLightbox(){
+    if (animating) return;
+    var box = document.createElement("div");
+    box.className = "lightbox";
+    box.innerHTML =
+      '<button class="lightbox-nav lightbox-prev" aria-label="Previous page">‹</button>' +
+      '<img src="' + pageSrc(current, pageIndex) + '" alt="' + current.title + ', page ' + pageIndex + '">' +
+      '<button class="lightbox-nav lightbox-next" aria-label="Next page">›</button>' +
+      '<button class="lightbox-close" aria-label="Close">✕</button>';
+    document.body.appendChild(box);
+    syncLightboxButtons(box);
+
+    box.addEventListener("click", function(e){ if (e.target === box) box.remove(); });
+    box.querySelector(".lightbox-close").addEventListener("click", function(e){
+      e.stopPropagation(); box.remove();
+    });
+    box.querySelector(".lightbox-prev").addEventListener("click", function(e){
+      e.stopPropagation(); lbStep(-1, box);
+    });
+    box.querySelector(".lightbox-next").addEventListener("click", function(e){
+      e.stopPropagation(); lbStep(1, box);
+    });
+  }
+
+  function syncLightboxButtons(box){
+    box.querySelector(".lightbox-prev").disabled = pageIndex <= 1;
+    box.querySelector(".lightbox-next").disabled = pageIndex >= current.count;
+  }
+
+  function lbStep(delta, box){
+    if (!setPageInstant(pageIndex + delta)) return;
+    var img = box.querySelector("img");
+    img.src = pageSrc(current, pageIndex);
+    img.alt = current.title + ", page " + pageIndex;
+    syncLightboxButtons(box);
+  }
+
+  stage.addEventListener("click", openLightbox);
+
+  // ---------- Author photo lightbox (simple, no page nav) ----------
+  var authorPhoto = document.getElementById("author-photo");
+  if (authorPhoto){
+    authorPhoto.addEventListener("click", function(){
+      var box = document.createElement("div");
+      box.className = "lightbox";
+      box.innerHTML =
+        '<img class="round-photo" src="' + authorPhoto.src + '" alt="' + authorPhoto.alt + '">' +
+        '<button class="lightbox-close" aria-label="Close">✕</button>';
+      document.body.appendChild(box);
+      box.addEventListener("click", function(e){ if (e.target === box) box.remove(); });
+      box.querySelector(".lightbox-close").addEventListener("click", function(e){
+        e.stopPropagation(); box.remove();
+      });
+    });
+  }
+
+  // ---------- Deep link ----------
+  var initial = location.hash.replace("#","");
+  if (initial && BOOKS.some(function(b){return b.id===initial;})) openBook(initial);
+
+})();
+</script>
