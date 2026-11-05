@@ -494,11 +494,22 @@
     pageCounter.textContent = pageIndex + " / " + current.count;
   }
 
+  // Page images are fetched ahead of time so turning a page never waits on the network
+  var imgCache = {};
+  function preload(i){
+    if (i < 1 || i > current.count) return null;
+    var src = pageSrc(current, i);
+    if (!imgCache[src]){ var im = new Image(); im.src = src; imgCache[src] = im; }
+    return imgCache[src];
+  }
+  function preloadAround(i){ preload(i+1); preload(i+2); preload(i+3); preload(i-1); }
+
   function renderRestPage(){
     pageStaticImg.src = pageSrc(current, pageIndex);
     pageStaticImg.alt = current.title + ", page " + pageIndex;
     pageFlap.hidden = true;
     updateControlsUI();
+    preloadAround(pageIndex);
   }
 
   // Instant page change (used by the zoomed-in lightbox view)
@@ -508,6 +519,7 @@
     pageStaticImg.src = pageSrc(current, pageIndex);
     pageStaticImg.alt = current.title + ", page " + pageIndex;
     updateControlsUI();
+    preloadAround(pageIndex);
     return true;
   }
 
@@ -515,7 +527,22 @@
   // which then becomes the base for the next turn.
   function flipTo(newIndex){
     if (animating || newIndex < 1 || newIndex > current.count) return;
+    var im = preload(newIndex);
+    if (im.complete && im.naturalWidth){ doFlip(newIndex); return; }
+    // not downloaded yet: wait for it (with a visible hint) instead of looking stuck
     animating = true;
+    pageCounter.textContent = "Loading…";
+    var done = false;
+    function proceed(){ if (done) return; done = true; animating = false; doFlip(newIndex); }
+    im.addEventListener("load", proceed);
+    im.addEventListener("error", proceed);
+    setTimeout(proceed, 12000);
+  }
+
+  function doFlip(newIndex){
+    if (animating || newIndex < 1 || newIndex > current.count) return;
+    animating = true;
+    preloadAround(newIndex);
 
     pageFlapImg.src = pageSrc(current, newIndex);
     pageFlapImg.alt = current.title + ", page " + newIndex;
