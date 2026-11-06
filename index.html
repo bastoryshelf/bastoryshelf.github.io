@@ -224,6 +224,25 @@
     width:min(70vw,420px); height:min(70vw,420px); max-width:none; max-height:none;
     border-radius:50%; object-fit:cover;
   }
+  .lightbox.book{display:block; padding:0}
+  .lightbox.book .lb-area{position:absolute; inset:0 0 56px 0; overflow:hidden; touch-action:none; cursor:zoom-in}
+  .lightbox.book .lb-area.zoomed{cursor:grab}
+  .lightbox.book .lb-area.dragging{cursor:grabbing}
+  .lightbox.book .lb-area img{
+    position:absolute; left:0; top:0; max-width:none; max-height:none; border-radius:4px;
+    transform-origin:0 0; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; will-change:transform;
+  }
+  .lightbox.book .lightbox-nav{position:absolute; top:50%; margin-top:-20px; z-index:2}
+  .lightbox.book .lightbox-prev{left:12px}
+  .lightbox.book .lightbox-next{right:12px}
+  .lightbox.book .lightbox-close{z-index:3}
+  .lb-zoom{
+    position:absolute; bottom:8px; left:50%; transform:translateX(-50%); z-index:2;
+    display:flex; align-items:center; gap:2px; padding:4px;
+    background:rgba(20,16,12,.55); border:1px solid rgba(255,255,255,.3); border-radius:999px;
+  }
+  .lb-zoom button{min-width:38px; height:34px; border:0; background:transparent; color:#fff; font-size:18px; border-radius:999px; cursor:pointer}
+  .lb-zoom .lb-pct{font-family:var(--font-label); font-size:12px; min-width:58px}
   .lightbox-nav{
     width:40px; height:40px; border-radius:50%; flex:0 0 auto;
     border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font-size:17px;
@@ -234,7 +253,12 @@
     border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff;
   }
 
-  @media (max-width:440px){ .site-meta{font-size:10px; letter-spacing:.01em; padding:5px 10px} }
+  @media (max-width:560px){
+    .site-meta{flex-direction:column; gap:3px; border-radius:18px; padding:7px 16px; font-size:11px; letter-spacing:.03em; text-align:center}
+    .site-meta .dot{display:none}
+    .sm-sep{display:none}
+    .sm-a,.sm-b{display:block}
+  }
 
   /* iPad and computer: larger type everywhere (phones keep the compact sizes) */
   @media (min-width:700px){
@@ -390,8 +414,10 @@
   function storyWord(n){ return n + (n === 1 ? " story" : " stories"); }
 
   // ---------- Story count ---------
-  document.getElementById("story-count").textContent =
-    storyWord(BOOKS.length) + " so far · New stories added over time";
+  document.getElementById("story-count").innerHTML =
+    '<span class="sm-a">' + storyWord(BOOKS.length) + ' so far</span>' +
+    '<span class="sm-sep"> · </span>' +
+    '<span class="sm-b">New stories added over time</span>';
 
   // ---------- Build shelf, grouped by age (desc) ----------
   var shelfEl = document.getElementById("shelf-groups");
@@ -659,16 +685,161 @@
   function openLightbox(){
     if (animating) return;
     var box = document.createElement("div");
-    box.className = "lightbox";
+    box.className = "lightbox book";
     box.innerHTML =
+      '<div class="lb-area"><img alt=""></div>' +
       '<button class="lightbox-nav lightbox-prev" aria-label="Previous page">‹</button>' +
-      '<img src="' + pageSrc(current, pageIndex) + '" alt="' + current.title + ', page ' + pageIndex + '">' +
       '<button class="lightbox-nav lightbox-next" aria-label="Next page">›</button>' +
-      '<button class="lightbox-close" aria-label="Close">✕</button>';
+      '<button class="lightbox-close" aria-label="Close">✕</button>' +
+      '<div class="lb-zoom"><button data-z="out" aria-label="Zoom out">−</button>' +
+      '<button data-z="fit" class="lb-pct" aria-label="Fit to screen">100%</button>' +
+      '<button data-z="in" aria-label="Zoom in">+</button></div>';
     document.body.appendChild(box);
+
+    var area = box.querySelector(".lb-area");
+    var img = area.querySelector("img");
+    var pct = box.querySelector(".lb-pct");
+    var S = {s:1, tx:0, ty:0, fw:0, fh:0};
+    var MAXZ = 6;
+
+    function dims(){ return {aw: area.clientWidth, ah: area.clientHeight}; }
+    function clampPos(){
+      var d = dims(), sw = S.fw * S.s, sh = S.fh * S.s;
+      S.tx = sw <= d.aw ? (d.aw - sw) / 2 : Math.min(0, Math.max(d.aw - sw, S.tx));
+      S.ty = sh <= d.ah ? (d.ah - sh) / 2 : Math.min(0, Math.max(d.ah - sh, S.ty));
+    }
+    function apply(){
+      clampPos();
+      img.style.width = S.fw + "px";
+      img.style.height = S.fh + "px";
+      img.style.transform = "translate(" + S.tx + "px," + S.ty + "px) scale(" + S.s + ")";
+      pct.textContent = Math.round(S.s * 100) + "%";
+      area.classList.toggle("zoomed", S.s > 1.01);
+    }
+    // "Fit" = the page filling as much of the screen as it can
+    function fit(){
+      var d = dims();
+      var r = img.naturalWidth ? img.naturalWidth / img.naturalHeight : current.ratio;
+      var availW = Math.max(100, d.aw - 24), availH = Math.max(100, d.ah - 24);
+      S.fw = Math.min(availW, availH * r);
+      S.fh = S.fw / r;
+      S.s = 1;
+      S.tx = (d.aw - S.fw) / 2;
+      S.ty = (d.ah - S.fh) / 2;
+      apply();
+    }
+    function zoomAt(px, py, ns){
+      ns = Math.min(MAXZ, Math.max(1, ns));
+      var k = ns / S.s;
+      S.tx = px - (px - S.tx) * k;
+      S.ty = py - (py - S.ty) * k;
+      S.s = ns;
+      apply();
+    }
+    function centerPt(){ var d = dims(); return {x: d.aw / 2, y: d.ah / 2}; }
+    function localPt(e){ var r = area.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+
+    img.addEventListener("load", fit);
+    img.src = pageSrc(current, pageIndex);
+    img.alt = current.title + ", page " + pageIndex;
+    box._fit = fit;
     syncLightboxButtons(box);
 
-    box.addEventListener("click", function(e){ if (e.target === box) box.remove(); });
+    function onResize(){
+      if (!box.isConnected){ window.removeEventListener("resize", onResize); document.removeEventListener("keydown", onKey); return; }
+      fit();
+    }
+    function onKey(e){
+      if (!box.isConnected) return;
+      if (e.key === "+" || e.key === "=") { var c = centerPt(); zoomAt(c.x, c.y, S.s * 1.3); }
+      else if (e.key === "-") { var c2 = centerPt(); zoomAt(c2.x, c2.y, S.s / 1.3); }
+      else if (e.key === "0") fit();
+    }
+    window.addEventListener("resize", onResize);
+    document.addEventListener("keydown", onKey);
+
+    // Mouse wheel / trackpad pinch: zoom around the pointer
+    area.addEventListener("wheel", function(e){
+      e.preventDefault();
+      var p = localPt(e);
+      zoomAt(p.x, p.y, S.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)));
+    }, {passive:false});
+
+    // Drag to move, pinch to zoom, double-tap to toggle
+    var ptrs = {}, nPtrs = 0, g = null, lastTap = 0, lastTapPt = null;
+    function pts(){ var k = Object.keys(ptrs); return [ptrs[k[0]], ptrs[k[1]]]; }
+    area.addEventListener("pointerdown", function(e){
+      area.setPointerCapture(e.pointerId);
+      ptrs[e.pointerId] = localPt(e); nPtrs++;
+      var P = pts();
+      if (nPtrs === 1){
+        g = {mode:"pan", x0:P[0].x, y0:P[0].y, tx0:S.tx, ty0:S.ty, moved:0, t0:Date.now()};
+      } else if (nPtrs === 2){
+        var dx = P[1].x - P[0].x, dy = P[1].y - P[0].y;
+        g = {mode:"pinch", d0:Math.hypot(dx, dy) || 1, s0:S.s, tx0:S.tx, ty0:S.ty,
+             mx0:(P[0].x + P[1].x) / 2, my0:(P[0].y + P[1].y) / 2, moved:99, t0:Date.now()};
+      }
+    });
+    area.addEventListener("pointermove", function(e){
+      if (!ptrs[e.pointerId] || !g) return;
+      ptrs[e.pointerId] = localPt(e);
+      var P = pts();
+      if (g.mode === "pan" && nPtrs === 1){
+        var dx = P[0].x - g.x0, dy = P[0].y - g.y0;
+        g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+        if (S.s > 1.01){
+          area.classList.add("dragging");
+          S.tx = g.tx0 + dx; S.ty = g.ty0 + dy; apply();
+        }
+      } else if (g.mode === "pinch" && nPtrs === 2){
+        var ndx = P[1].x - P[0].x, ndy = P[1].y - P[0].y;
+        var ns = Math.min(MAXZ, Math.max(1, g.s0 * (Math.hypot(ndx, ndy) / g.d0)));
+        var mx = (P[0].x + P[1].x) / 2, my = (P[0].y + P[1].y) / 2;
+        var k = ns / g.s0;
+        S.s = ns;
+        S.tx = mx - (g.mx0 - g.tx0) * k;
+        S.ty = my - (g.my0 - g.ty0) * k;
+        apply();
+      }
+    });
+    function endPtr(e){
+      if (!ptrs[e.pointerId]) return;
+      var wasPan = g && g.mode === "pan" && nPtrs === 1;
+      var p = ptrs[e.pointerId];
+      delete ptrs[e.pointerId]; nPtrs--;
+      area.classList.remove("dragging");
+      if (nPtrs === 1){   // pinch finished with one finger left: continue as a drag
+        var P = pts();
+        g = {mode:"pan", x0:P[0].x, y0:P[0].y, tx0:S.tx, ty0:S.ty, moved:99, t0:Date.now()};
+      } else if (nPtrs === 0){
+        if (wasPan && g.moved < 8 && Date.now() - g.t0 < 400){
+          var now = Date.now();
+          if (lastTapPt && now - lastTap < 320 && Math.hypot(p.x - lastTapPt.x, p.y - lastTapPt.y) < 30){
+            if (S.s > 1.05) fit(); else zoomAt(p.x, p.y, 2.5);
+            lastTap = 0; lastTapPt = null;
+          } else {
+            lastTap = now; lastTapPt = p;
+            // single tap on the dark area outside the page closes the viewer
+            var r = img.getBoundingClientRect();
+            var ar = area.getBoundingClientRect();
+            var cx = p.x + ar.left, cy = p.y + ar.top;
+            if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) box.remove();
+          }
+        }
+        g = null;
+      }
+    }
+    area.addEventListener("pointerup", endPtr);
+    area.addEventListener("pointercancel", endPtr);
+
+    box.querySelector(".lb-zoom").addEventListener("click", function(e){
+      e.stopPropagation();
+      var z = e.target.getAttribute && e.target.getAttribute("data-z");
+      var c = centerPt();
+      if (z === "in") zoomAt(c.x, c.y, S.s * 1.4);
+      else if (z === "out") zoomAt(c.x, c.y, S.s / 1.4);
+      else if (z === "fit") fit();
+    });
     box.querySelector(".lightbox-close").addEventListener("click", function(e){
       e.stopPropagation(); box.remove();
     });
@@ -688,7 +859,7 @@
   function lbStep(delta, box){
     if (!setPageInstant(pageIndex + delta)) return;
     var img = box.querySelector("img");
-    img.src = pageSrc(current, pageIndex);
+    img.src = pageSrc(current, pageIndex);   // load event refits to the new page
     img.alt = current.title + ", page " + pageIndex;
     syncLightboxButtons(box);
   }
