@@ -432,6 +432,12 @@
         '<span class="book-info">' +
           '<span class="book-name">' + esc(book.title) + '</span>' +
         '</span>';
+      // Start fetching page 1 as soon as the pointer is over (or a finger touches) the cover, so it is ready by the time the book opens
+      var warmed = false;
+      function warm(){ if (warmed) return; warmed = true; var w = new Image(); w.src = pageSrc(book, 1); }
+      card.addEventListener("mouseenter", warm);
+      card.addEventListener("touchstart", warm, {passive:true});
+      card.addEventListener("focus", warm);
       card.addEventListener("click", function(){ openBook(book.id); });
       grid.appendChild(card);
     });
@@ -613,6 +619,7 @@
     touchX = null;
   }, {passive:true});
 
+  var openToken = 0;
   var shelfScroll = 0;   // where the shelf was scrolled to, so "Back to shelf" returns to the same spot
   function openBook(id){
     current = BOOKS.filter(function(b){ return b.id === id; })[0];
@@ -641,7 +648,21 @@
     pageStaticImg.removeAttribute("src");
     pageStaticImg.alt = "";
     sizeStage();
-    renderRestPage();
+    updateControlsUI();
+    // Show the small cover (already loaded on the shelf) at once, then swap in the full-size first page when it is ready
+    var token = ++openToken, swapped = false;
+    function swapToPage1(){
+      if (swapped) return; swapped = true;
+      pageStaticImg.removeEventListener("load", swapToPage1);
+      if (token === openToken && current && current.id === id && pageIndex === 1) renderRestPage();
+    }
+    if (current.cover){
+      pageStaticImg.addEventListener("load", swapToPage1);
+      pageStaticImg.src = current.cover;
+      setTimeout(swapToPage1, 700);
+    } else {
+      renderRestPage();
+    }
     history.replaceState(null, "", "#" + id);
     window.scrollTo(0,0);
   }
