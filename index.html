@@ -98,7 +98,7 @@
   .author-text a{color:var(--accent); text-decoration:none}
   .author-text a:hover{text-decoration:underline}
 
-  .age-group{margin-block:16px}
+  .age-group{margin-block:24px 0}
   .age-label{
     font-family:var(--font-label); font-size:11px; letter-spacing:.08em;
     color:var(--accent); text-transform:uppercase; margin-bottom:10px;
@@ -109,6 +109,9 @@
   .shelf-grid{
     display:grid; grid-template-columns:repeat(5, minmax(0, 1fr));
     gap:20px 18px;
+  }
+  @media (min-width:1280px){
+    .shelf-grid{ grid-template-columns:repeat(6, minmax(0, 1fr)); }
   }
   @media (max-width:700px){
     .shelf-grid{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
@@ -224,13 +227,15 @@
     width:min(70vw,420px); height:min(70vw,420px); max-width:none; max-height:none;
     border-radius:50%; object-fit:cover;
   }
-  .lightbox.book{display:block; padding:0}
+  .lightbox.book{display:block; padding:0; animation:lbIn .18s ease}
+  @keyframes lbIn{from{opacity:0} to{opacity:1}}
+  .lightbox.book .lb-area img{transition:opacity .15s ease}
   .lightbox.book .lb-area{position:absolute; inset:0 0 56px 0; overflow:hidden; touch-action:none; cursor:zoom-in}
   .lightbox.book .lb-area.zoomed{cursor:grab}
   .lightbox.book .lb-area.dragging{cursor:grabbing}
   .lightbox.book .lb-area img{
     position:absolute; left:0; top:0; max-width:none; max-height:none; border-radius:4px;
-    transform-origin:0 0; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; will-change:transform;
+    transform-origin:0 0; user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
   }
   .lightbox.book .lightbox-nav{position:absolute; top:50%; margin-top:-20px; z-index:2}
   .lightbox.book .lightbox-prev{left:12px}
@@ -267,7 +272,8 @@
     .site-meta{font-size:15px; padding:7px 16px}
     .author-text p{font-size:17px}
     .age-label{font-size:13.5px}
-    .book-name{font-size:13.5px}
+    .book-name{font-size:12px}
+    .age-group{margin-block:39px 0}
     .book-tag{font-size:12px}
     .site-footer{font-size:14px}
   }
@@ -349,8 +355,9 @@
 
 </div>
 
-<audio id="narration" preload="none"></audio>
+<audio id="narration" preload="metadata"></audio>
 
+<script src="books-data.js"></script>
 <script>
 (function(){
   "use strict";
@@ -384,30 +391,12 @@
     titleEl.innerHTML = html;
   })();
 
-  var BOOKS = [
-    {
-      id: "trip",
-      title: "A Trip to the Land",
-      age: 13,
-      date: "Jun 2026",
-      folder: "books/trip/images/",
-      count: 19,
-      ext: "jpg",
-      ratio: 1668/2388,
-      audio: "books/trip/audio.mp3"
-    },
-    {
-      id: "night",
-      title: "The Night",
-      age: 10,
-      date: "Jan 2024",
-      folder: "books/night/images/",
-      count: 9,
-      ext: "png",
-      ratio: 1920/1080,
-      audio: "books/night/audio.mp3"
-    }
-  ];
+  // The list of books lives in books-data.js (made by build_books.py)
+  var BOOKS = window.BA_BOOKS || [];
+
+  function esc(t){
+    return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
 
   function pad(n){ return n < 10 ? "0"+n : ""+n; }
   function pageSrc(book, i){ return book.folder + pad(i) + "." + book.ext; }
@@ -439,9 +428,9 @@
       var card = document.createElement("button");
       card.className = "book-card";
       card.innerHTML =
-        '<span class="book-cover"><img loading="lazy" src="' + pageSrc(book,1) + '" alt="' + book.title + ' cover"></span>' +
+        '<span class="book-cover"><img loading="lazy" decoding="async" src="' + esc(book.cover || pageSrc(book,1)) + '" alt="' + esc(book.title) + ' cover"></span>' +
         '<span class="book-info">' +
-          '<span class="book-name">' + book.title + '</span>' +
+          '<span class="book-name">' + esc(book.title) + '</span>' +
         '</span>';
       card.addEventListener("click", function(){ openBook(book.id); });
       grid.appendChild(card);
@@ -624,21 +613,31 @@
     touchX = null;
   }, {passive:true});
 
+  var shelfScroll = 0;   // where the shelf was scrolled to, so "Back to shelf" returns to the same spot
   function openBook(id){
     current = BOOKS.filter(function(b){ return b.id === id; })[0];
     if (!current) return;
+    shelfScroll = window.pageYOffset || document.documentElement.scrollTop || 0;
     pageIndex = 1;
     readerTitle.textContent = current.title;
     viewShelf.hidden = true;
     viewReader.hidden = false;
-    sizeStage();
-    renderRestPage();
+    // Narration is optional: a book without an "audio" entry simply has no player bar
     audioEl.pause();
-    audioEl.src = current.audio;
+    if (current.audio){
+      readerControls.hidden = false;
+      audioEl.src = current.audio;
+      audioEl.load();   // read the length right away, so the total time shows before pressing play
+    } else {
+      readerControls.hidden = true;
+      audioEl.removeAttribute("src");
+    }
     audioEl.currentTime = 0;
     playBtn.textContent = "▶";
     audioTime.textContent = "0:00 / 0:00";
     audioSeek.value = 0;
+    sizeStage();
+    renderRestPage();
     history.replaceState(null, "", "#" + id);
     window.scrollTo(0,0);
   }
@@ -651,6 +650,7 @@
     viewShelf.hidden = false;
     history.replaceState(null, "", location.pathname + location.search);
     current = null;
+    window.scrollTo(0, shelfScroll);
   }
   document.getElementById("back-btn").addEventListener("click", closeBook);
 
@@ -671,6 +671,10 @@
     else { audioEl.pause(); playBtn.textContent = "▶"; }
   });
   audioEl.addEventListener("loadedmetadata", function(){
+    audioSeek.max = audioEl.duration || 0;
+    audioTime.textContent = fmtTime(audioEl.currentTime) + " / " + fmtTime(audioEl.duration);
+  });
+  audioEl.addEventListener("durationchange", function(){
     audioSeek.max = audioEl.duration || 0;
     audioTime.textContent = fmtTime(audioEl.currentTime) + " / " + fmtTime(audioEl.duration);
   });
@@ -739,7 +743,10 @@
     function centerPt(){ var d = dims(); return {x: d.aw / 2, y: d.ah / 2}; }
     function localPt(e){ var r = area.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
 
-    img.addEventListener("load", fit);
+    // Size the picture BEFORE it loads (from the book's known ratio) and fade it in, so nothing jumps or flashes
+    img.style.opacity = "0";
+    img.addEventListener("load", function(){ fit(); img.style.opacity = "1"; });
+    fit();
     img.src = pageSrc(current, pageIndex);
     img.alt = current.title + ", page " + pageIndex;
     box._fit = fit;
