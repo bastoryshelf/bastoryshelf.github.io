@@ -636,6 +636,10 @@
     playBtn.textContent = "▶";
     audioTime.textContent = "0:00 / 0:00";
     audioSeek.value = 0;
+    // Clear the previous book's last page first, so it never flashes while the new cover loads
+    pageStaticImg.style.opacity = "0";
+    pageStaticImg.removeAttribute("src");
+    pageStaticImg.alt = "";
     sizeStage();
     renderRestPage();
     history.replaceState(null, "", "#" + id);
@@ -664,6 +668,7 @@
   window.addEventListener("resize", applyScale);
   window.addEventListener("resize", sizeStage);
   pageStaticImg.addEventListener("load", sizeStage);
+  pageStaticImg.addEventListener("load", function(){ pageStaticImg.style.opacity = "1"; });
 
   // ---------- Audio ----------
   playBtn.addEventListener("click", function(){
