@@ -292,6 +292,21 @@
   }
 
   [hidden]{display:none !important}
+
+  /* ---------- Book search ---------- */
+  .shelf-search{max-width:520px; margin:26px auto 28px; padding:0 2px;}
+  .shelf-search input{
+    box-sizing:border-box; width:100%; padding:13px 16px;
+    border:1px solid var(--line); border-radius:999px;
+    background:var(--surface); color:var(--ink);
+    font:inherit; font-size:15px; outline:none;
+  }
+  .shelf-search input:focus{
+    border-color:var(--accent); box-shadow:0 0 0 3px rgba(120,100,75,.12);
+  }
+  .search-status{min-height:20px; margin:9px 4px 0; text-align:center; color:var(--ink-soft); font-size:13px;}
+  .search-empty{padding:32px 16px; text-align:center; color:var(--ink-soft); font-size:14px;}
+
 </style>
 
 <div class="wrap">
@@ -316,6 +331,10 @@
       </div>
     </header>
 
+    <div class="shelf-search">
+      <input id="book-search" type="search" placeholder="Search stories by title..." aria-label="Search stories by title" autocomplete="off">
+      <p class="search-status" id="search-status" aria-live="polite"></p>
+    </div>
     <div id="shelf-groups"></div>
 
     <p class="site-footer">© Ba. All rights reserved.</p>
@@ -410,39 +429,62 @@
 
   // ---------- Build shelf, grouped by age (desc) ----------
   var shelfEl = document.getElementById("shelf-groups");
-  var byAge = {};
-  BOOKS.forEach(function(b){ (byAge[b.age] = byAge[b.age] || []).push(b); });
-  var ages = Object.keys(byAge).map(Number).sort(function(a,b){return b-a;});
+  var searchInput = document.getElementById("book-search");
+  var searchStatus = document.getElementById("search-status");
 
-  ages.forEach(function(age){
-    var group = document.createElement("div");
-    group.className = "age-group";
-    var label = document.createElement("div");
-    label.className = "age-label";
-    label.textContent = "Age " + age + " · " + storyWord(byAge[age].length);
-    group.appendChild(label);
-
-    var grid = document.createElement("div");
-    grid.className = "shelf-grid";
-    byAge[age].forEach(function(book){
-      var card = document.createElement("button");
-      card.className = "book-card";
-      card.innerHTML =
-        '<span class="book-cover"><img loading="lazy" decoding="async" src="' + esc(book.cover || pageSrc(book,1)) + '" alt="' + esc(book.title) + ' cover"></span>' +
-        '<span class="book-info">' +
-          '<span class="book-name">' + esc(book.title) + '</span>' +
-        '</span>';
-      // Start fetching page 1 as soon as the pointer is over (or a finger touches) the cover, so it is ready by the time the book opens
-      var warmed = false;
-      function warm(){ if (warmed) return; warmed = true; var w = new Image(); w.src = pageSrc(book, 1); }
-      card.addEventListener("mouseenter", warm);
-      card.addEventListener("touchstart", warm, {passive:true});
-      card.addEventListener("focus", warm);
-      card.addEventListener("click", function(){ openBook(book.id); });
-      grid.appendChild(card);
+  function renderShelf(list){
+    shelfEl.innerHTML = "";
+    if (!list.length){
+      var empty = document.createElement("div");
+      empty.className = "search-empty";
+      empty.textContent = "No stories found. Try another title.";
+      shelfEl.appendChild(empty);
+      return;
+    }
+    var byAge = {};
+    list.forEach(function(b){ (byAge[b.age] = byAge[b.age] || []).push(b); });
+    var ages = Object.keys(byAge).map(Number).sort(function(a,b){return b-a;});
+    ages.forEach(function(age){
+      var group = document.createElement("div");
+      group.className = "age-group";
+      var label = document.createElement("div");
+      label.className = "age-label";
+      label.textContent = "Age " + age + " · " + storyWord(byAge[age].length);
+      group.appendChild(label);
+      var grid = document.createElement("div");
+      grid.className = "shelf-grid";
+      byAge[age].forEach(function(book){
+        var card = document.createElement("button");
+        card.className = "book-card";
+        card.innerHTML =
+          '<span class="book-cover"><img loading="lazy" decoding="async" src="' + esc(book.cover || pageSrc(book,1)) + '" alt="' + esc(book.title) + ' cover"></span>' +
+          '<span class="book-info"><span class="book-name">' + esc(book.title) + '</span></span>';
+        var warmed = false;
+        function warm(){ if (warmed) return; warmed = true; var w = new Image(); w.src = pageSrc(book, 1); }
+        card.addEventListener("mouseenter", warm);
+        card.addEventListener("touchstart", warm, {passive:true});
+        card.addEventListener("focus", warm);
+        card.addEventListener("click", function(){ openBook(book.id); });
+        grid.appendChild(card);
+      });
+      group.appendChild(grid);
+      shelfEl.appendChild(group);
     });
-    group.appendChild(grid);
-    shelfEl.appendChild(group);
+  }
+
+  renderShelf(BOOKS);
+  searchInput.addEventListener("input", function(){
+    var query = searchInput.value.trim().toLocaleLowerCase();
+    if (!query){
+      searchStatus.textContent = "";
+      renderShelf(BOOKS);
+      return;
+    }
+    var matches = BOOKS.filter(function(book){
+      return String(book.title || "").toLocaleLowerCase().indexOf(query) !== -1;
+    });
+    searchStatus.textContent = matches.length + (matches.length === 1 ? " story found" : " stories found");
+    renderShelf(matches);
   });
 
   // ---------- Reader state ----------
