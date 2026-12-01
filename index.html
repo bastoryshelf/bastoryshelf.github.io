@@ -98,7 +98,7 @@
   .author-text a{color:var(--accent); text-decoration:none}
   .author-text a:hover{text-decoration:underline}
 
-  .age-group{margin-block:24px 0}
+  .age-group{margin-block:14px 0}
   .age-label{
     font-family:var(--font-label); font-size:11px; letter-spacing:.08em;
     color:var(--accent); text-transform:uppercase; margin-bottom:10px;
@@ -135,7 +135,7 @@
     transform:translateY(-3px);
     box-shadow:0 16px 28px -12px var(--shadow), 0 4px 10px -2px var(--shadow);
   }
-  .book-cover img{display:block; width:100%; height:100%; object-fit:contain}
+  .book-cover img{display:block; width:100%; height:100%; object-fit:cover}
   .book-info{padding-inline:2px}
   .book-name{
     font-family:var(--font-body); font-size:10.5px; font-weight:400; line-height:1.35;
@@ -273,7 +273,7 @@
     .author-text p{font-size:17px}
     .age-label{font-size:13.5px}
     .book-name{font-size:12px}
-    .age-group{margin-block:39px 0}
+    .age-group{margin-block:24px 0}
     .book-tag{font-size:12px}
     .site-footer{font-size:14px}
   }
@@ -294,17 +294,24 @@
   [hidden]{display:none !important}
 
   /* ---------- Book search ---------- */
-  .shelf-search{max-width:520px; margin:26px auto 28px; padding:0 2px;}
+  .shelf-search{
+    width:min(66.666%, 346px); min-width:220px;
+    margin:20px 0 0; padding:0 2px;
+  }
   .shelf-search input{
-    box-sizing:border-box; width:100%; padding:13px 16px;
+    box-sizing:border-box; width:100%; padding:4px 12px;
+    min-height:26px;
     border:1px solid var(--line); border-radius:999px;
-    background:var(--surface); color:var(--ink);
-    font:inherit; font-size:15px; outline:none;
+    background:var(--bg); color:var(--ink);
+    font:inherit; font-size:13px; line-height:1.2; outline:none;
   }
   .shelf-search input:focus{
-    border-color:var(--accent); box-shadow:0 0 0 3px rgba(120,100,75,.12);
+    border-color:var(--accent); box-shadow:0 0 0 2px rgba(120,100,75,.10);
   }
-  .search-status{min-height:20px; margin:9px 4px 0; text-align:center; color:var(--ink-soft); font-size:13px;}
+  .search-status{min-height:0; margin:4px 4px 0; text-align:left; color:var(--ink-soft); font-size:12px;}
+  @media (max-width:560px){
+    .shelf-search{width:80%; min-width:0; margin-top:16px;}
+  }
   .search-empty{padding:32px 16px; text-align:center; color:var(--ink-soft); font-size:14px;}
 
 </style>
@@ -322,8 +329,7 @@
           <img class="author-photo" id="author-photo" src="author.jpg" alt="Photo of Ba">
           <div class="author-text">
             <p>I'm Ba, a girl from southern China. I love writing stories and have been writing since 2020, when I was seven. Here are my stories for you to read!</p>
-            <p style="margin-top:4px">Email: <a href="mailto:sashatheba627@gmail.com">sashatheba627@gmail.com</a> </p>
-            <p style="margin-top:2px">YouTube: <a href="https://www.youtube.com/@Storyworld-of-Ba" target="_blank" rel="noopener">Ba's story</a></p>
+            <p style="margin-top:4px">Email: <a href="mailto:sashatheba@outlook.com">sashatheba@outlook.com</a></p>
           </div>
         </div>
 
