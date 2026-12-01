@@ -10,6 +10,7 @@
      lightbox with its own page navigation, and an independent narration toggle */
   :root{
     --bg:#efe9dc;
+    color-scheme: light;
     --surface:#fffdf8;
     --mat:#f4efe1;
     --ink:#2a241e;
@@ -22,34 +23,6 @@
     --font-display:'Fraunces', Georgia, serif;
     --font-body:'Nunito', system-ui, sans-serif;
     --font-label:'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#17130f;
-      --surface:#241e18;
-      --ink:#efe6d8;
-      --ink-soft:#b3a493;
-      --accent:#5fcdd9;
-      --accent-warm:#f2c768;
-      --title-warm:#d9c3a3;
-      --mat:#2b2318;
-      --line: rgba(239,230,216,0.14);
-      --shadow: rgba(0,0,0,0.55);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"]{
-    --bg:#17130f;
-    --surface:#241e18;
-    --mat:#2b2318;
-    --ink:#efe6d8;
-    --ink-soft:#b3a493;
-    --accent:#5fcdd9;
-    --accent-warm:#f2c768;
-    --title-warm:#d9c3a3;
-    --line: rgba(239,230,216,0.14);
-    --shadow: rgba(0,0,0,0.55);
-    color-scheme: dark;
   }
 
   *{box-sizing:border-box}
@@ -136,6 +109,8 @@
     box-shadow:0 16px 28px -12px var(--shadow), 0 4px 10px -2px var(--shadow);
   }
   .book-cover img{display:block; width:100%; height:100%; object-fit:cover}
+  /* Landscape covers should remain fully visible; portrait covers fill the frame. */
+  .book-cover.landscape img{object-fit:contain}
   .book-info{padding-inline:2px}
   .book-name{
     font-family:var(--font-body); font-size:10.5px; font-weight:400; line-height:1.35;
@@ -273,7 +248,7 @@
     .author-text p{font-size:17px}
     .age-label{font-size:13.5px}
     .book-name{font-size:12px}
-    .age-group{margin-block:24px 0}
+    .age-group{margin-block:17px 0}
     .book-tag{font-size:12px}
     .site-footer{font-size:14px}
   }
@@ -295,8 +270,8 @@
 
   /* ---------- Book search ---------- */
   .shelf-search{
-    width:min(66.666%, 346px); min-width:220px;
-    margin:20px 0 0; padding:0 2px;
+    width:min(66.666%, 230px); min-width:180px;
+    margin:26px 0 0; padding:0 2px;
   }
   .shelf-search input{
     box-sizing:border-box; width:100%; padding:4px 12px;
@@ -310,7 +285,8 @@
   }
   .search-status{min-height:0; margin:4px 4px 0; text-align:left; color:var(--ink-soft); font-size:12px;}
   @media (max-width:560px){
-    .shelf-search{width:80%; min-width:0; margin-top:16px;}
+    .shelf-search{width:53.333%; min-width:0; margin-top:22px;}
+    .age-group{margin-block:14px 0;}
   }
   .search-empty{padding:32px 16px; text-align:center; color:var(--ink-soft); font-size:14px;}
 
@@ -465,6 +441,16 @@
         card.innerHTML =
           '<span class="book-cover"><img loading="lazy" decoding="async" src="' + esc(book.cover || pageSrc(book,1)) + '" alt="' + esc(book.title) + ' cover"></span>' +
           '<span class="book-info"><span class="book-name">' + esc(book.title) + '</span></span>';
+        var coverImg = card.querySelector(".book-cover img");
+        function setCoverFit(){
+          if (coverImg.naturalWidth > coverImg.naturalHeight) {
+            coverImg.parentElement.classList.add("landscape");
+          } else {
+            coverImg.parentElement.classList.remove("landscape");
+          }
+        }
+        coverImg.addEventListener("load", setCoverFit);
+        if (coverImg.complete && coverImg.naturalWidth) setCoverFit();
         var warmed = false;
         function warm(){ if (warmed) return; warmed = true; var w = new Image(); w.src = pageSrc(book, 1); }
         card.addEventListener("mouseenter", warm);
